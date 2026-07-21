@@ -47,6 +47,13 @@ class TokenResponse(BaseModel):
     user: UserOut
 
 
+class DemoUserOut(BaseModel):
+    email: str
+    full_name: str
+    role: UserRole
+    blurb: str
+
+
 # ---------- Student Profile ----------
 
 class StudentProfileCreate(BaseModel):
@@ -64,6 +71,30 @@ class StudentProfileUpdate(BaseModel):
     mode: Optional[Mode] = None
     meeting_frequency_weeks: Optional[int] = None
     status: Optional[ProfileStatus] = None
+
+
+class StudentInviteCreate(BaseModel):
+    full_name: str
+
+
+class StudentInviteOut(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    temporary_password: str
+
+
+class PendingStudentOut(BaseModel):
+    id: int
+    email: str
+    full_name: str
+
+
+class StudentSetupCreate(BaseModel):
+    program: Program
+    mode: Mode
+    start_date: date
+    meeting_frequency_weeks: int = 2
 
 
 class MilestoneOut(BaseModel):

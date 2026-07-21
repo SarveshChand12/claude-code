@@ -9,10 +9,34 @@ from auth import (
     verify_password,
 )
 from database import get_db
-from models import User, UserRole
-from schemas import LoginRequest, RegisterRequest, TokenResponse, UserOut
+from models import Mode, StudentProfile, User, UserRole
+from schemas import DemoUserOut, LoginRequest, RegisterRequest, TokenResponse, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+@router.get("/demo-users", response_model=list[DemoUserOut])
+def list_demo_users(db: Session = Depends(get_db)):
+    """Unauthenticated -- powers the demo login picker. Fine for a throwaway
+    demo (shared password, no real data); wouldn't ship this on a real app."""
+    users = db.query(User).order_by(User.role, User.id).all()
+    profiles_by_user = {p.user_id: p for p in db.query(StudentProfile).all()}
+
+    out = []
+    for u in users:
+        if u.role == UserRole.supervisor:
+            blurb = "Supervisor account"
+        else:
+            profile = profiles_by_user.get(u.id)
+            if profile:
+                mode_label = "Full-time" if profile.mode == Mode.full_time else "Part-time"
+                blurb = f"{profile.program.value} · {mode_label}"
+            else:
+                blurb = "New account — sets up their own profile on first login"
+        out.append(DemoUserOut(email=u.email, full_name=u.full_name, role=u.role, blurb=blurb))
+
+    out.sort(key=lambda u: (u.role != UserRole.supervisor, u.email))
+    return out
 
 
 @router.post("/login", response_model=TokenResponse)

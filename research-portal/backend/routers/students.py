@@ -17,14 +17,20 @@ from routers.common import get_profile_or_404, refresh_overdue_milestones
 from schemas import (
     MeetingOut,
     MilestoneOut,
+    PendingStudentOut,
+    StudentInviteCreate,
+    StudentInviteOut,
     StudentProfileCreate,
     StudentProfileOut,
     StudentProfileUpdate,
+    StudentSetupCreate,
     StudentSummaryOut,
 )
 from services.planning import expected_end_date, generate_meetings, generate_milestones
 
 router = APIRouter(prefix="/api/students", tags=["students"])
+
+DEFAULT_STUDENT_PASSWORD = "password123"
 
 
 def _next_milestone(profile: StudentProfile):
@@ -96,6 +102,36 @@ def to_full(profile: StudentProfile) -> StudentProfileOut:
     )
 
 
+def _build_profile_with_timeline(db: Session, user_id: int, supervisor_id: int, payload) -> StudentProfile:
+    profile = StudentProfile(
+        user_id=user_id,
+        supervisor_id=supervisor_id,
+        program=payload.program,
+        mode=payload.mode,
+        start_date=payload.start_date,
+        expected_end_date=expected_end_date(payload.start_date, payload.program, payload.mode),
+        meeting_frequency_weeks=payload.meeting_frequency_weeks,
+    )
+    db.add(profile)
+    db.flush()
+
+    for milestone in generate_milestones(profile):
+        db.add(milestone)
+    for meeting in generate_meetings(profile):
+        db.add(meeting)
+
+    return profile
+
+
+def _next_student_email(db: Session) -> str:
+    n = db.query(User).filter(User.role == UserRole.student).count() + 1
+    while True:
+        email = f"student{n}@uni.ac.fj"
+        if not db.query(User).filter(User.email == email).first():
+            return email
+        n += 1
+
+
 @router.get("/", response_model=list[StudentSummaryOut])
 def list_students(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if current_user.role == UserRole.supervisor:
@@ -138,23 +174,68 @@ def create_student(
     if db.query(StudentProfile).filter(StudentProfile.user_id == student_user.id).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This student already has a profile")
 
-    profile = StudentProfile(
-        user_id=student_user.id,
-        supervisor_id=current_user.id,
-        program=payload.program,
-        mode=payload.mode,
-        start_date=payload.start_date,
-        expected_end_date=expected_end_date(payload.start_date, payload.program, payload.mode),
-        meeting_frequency_weeks=payload.meeting_frequency_weeks,
+    profile = _build_profile_with_timeline(db, student_user.id, current_user.id, payload)
+    db.commit()
+    db.refresh(profile)
+    return to_full(profile)
+
+
+@router.post("/invite", response_model=StudentInviteOut, status_code=status.HTTP_201_CREATED)
+def invite_student(
+    payload: StudentInviteCreate,
+    current_user: User = Depends(require_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Create a bare student login (name only). The student picks their own
+    program/mode/start date the first time they log in -- see /me/setup."""
+    email = _next_student_email(db)
+    student_user = User(
+        email=email,
+        full_name=payload.full_name,
+        hashed_password=hash_password(DEFAULT_STUDENT_PASSWORD),
+        role=UserRole.student,
     )
-    db.add(profile)
-    db.flush()
+    db.add(student_user)
+    db.commit()
+    db.refresh(student_user)
+    return StudentInviteOut(
+        id=student_user.id,
+        email=student_user.email,
+        full_name=student_user.full_name,
+        temporary_password=DEFAULT_STUDENT_PASSWORD,
+    )
 
-    for milestone in generate_milestones(profile):
-        db.add(milestone)
-    for meeting in generate_meetings(profile):
-        db.add(meeting)
 
+@router.get("/pending", response_model=list[PendingStudentOut])
+def list_pending_students(current_user: User = Depends(require_supervisor), db: Session = Depends(get_db)):
+    """Student logins that exist but haven't completed their profile setup yet."""
+    profiled_user_ids = {row[0] for row in db.query(StudentProfile.user_id).all()}
+    students = db.query(User).filter(User.role == UserRole.student).all()
+    return [
+        PendingStudentOut(id=u.id, email=u.email, full_name=u.full_name)
+        for u in students
+        if u.id not in profiled_user_ids
+    ]
+
+
+@router.post("/me/setup", response_model=StudentProfileOut, status_code=status.HTTP_201_CREATED)
+def setup_my_profile(
+    payload: StudentSetupCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Self-service profile creation for a student on their first login."""
+    if current_user.role != UserRole.student:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only students can set up a student profile")
+
+    if db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Your profile is already set up")
+
+    supervisor = db.query(User).filter(User.role == UserRole.supervisor).order_by(User.id).first()
+    if not supervisor:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No supervisor account exists yet")
+
+    profile = _build_profile_with_timeline(db, current_user.id, supervisor.id, payload)
     db.commit()
     db.refresh(profile)
     return to_full(profile)
