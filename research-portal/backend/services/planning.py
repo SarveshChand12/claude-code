@@ -73,9 +73,11 @@ def generate_milestones(profile) -> list[Milestone]:
 
 def generate_meetings(profile) -> list[Meeting]:
     """Create upcoming Meeting records every `meeting_frequency_weeks`,
-    covering the 12 months following the student's start date."""
+    covering the student's entire program (start_date through
+    expected_end_date). Frontend collapses meetings more than ~12 months
+    from today into compact dots so this doesn't overwhelm the timeline."""
     meetings = []
-    horizon = profile.start_date + relativedelta(months=12)
+    horizon = profile.expected_end_date
     current = profile.start_date + timedelta(weeks=profile.meeting_frequency_weeks)
     number = 1
     while current <= horizon:
