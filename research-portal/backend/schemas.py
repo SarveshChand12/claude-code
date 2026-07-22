@@ -75,6 +75,10 @@ class StudentProfileUpdate(BaseModel):
 
 class StudentInviteCreate(BaseModel):
     full_name: str
+    program: Program
+    mode: Mode
+    start_date: date
+    meeting_frequency_weeks: int = 2
 
 
 class StudentInviteOut(BaseModel):
@@ -82,19 +86,6 @@ class StudentInviteOut(BaseModel):
     email: str
     full_name: str
     temporary_password: str
-
-
-class PendingStudentOut(BaseModel):
-    id: int
-    email: str
-    full_name: str
-
-
-class StudentSetupCreate(BaseModel):
-    program: Program
-    mode: Mode
-    start_date: date
-    meeting_frequency_weeks: int = 2
 
 
 class MilestoneOut(BaseModel):

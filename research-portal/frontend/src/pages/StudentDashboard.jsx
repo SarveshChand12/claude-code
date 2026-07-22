@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api/axios.js";
 import Header from "../components/Header.jsx";
@@ -12,24 +12,26 @@ export default function StudentDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const { data: list } = await api.get("/students/");
-        const mine = list[0];
-        setSummary(mine);
-        if (mine) {
-          const { data: full } = await api.get(`/students/${mine.id}`);
-          setProfile(full);
-        }
-      } catch (err) {
-        setError("Could not load your profile.");
-      } finally {
-        setLoading(false);
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data: list } = await api.get("/students/");
+      const mine = list[0];
+      setSummary(mine || null);
+      if (mine) {
+        const { data: full } = await api.get(`/students/${mine.id}`);
+        setProfile(full);
       }
+    } catch (err) {
+      setError("Could not load your profile.");
+    } finally {
+      setLoading(false);
     }
-    load();
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   if (loading) return <div className="page-loading">Loading…</div>;
   if (error) return <div className="page-loading">{error}</div>;

@@ -221,6 +221,75 @@ textarea {
   margin-top: 0.2rem;
 }
 
+.auth-card-wide {
+  max-width: 460px;
+}
+
+.user-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.user-option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.1rem 1rem;
+  text-align: left;
+  width: 100%;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.05s ease;
+}
+
+.user-option:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.user-option:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.user-option:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.user-option-role {
+  grid-column: 1;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.user-option-name {
+  grid-column: 1;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.user-option-blurb {
+  grid-column: 1;
+  font-size: 0.85rem;
+}
+
+.user-option-cta {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
 /* ---------- App shell ---------- */
 
 .page {
@@ -451,6 +520,7 @@ textarea {
 .badge-note-commendation { background: var(--color-success); }
 .badge-note-general { background: var(--color-text-muted); }
 .badge-shared { background: var(--color-primary); }
+.badge-early { background: var(--color-primary); }
 
 .urgency-pill {
   font-size: 0.8rem;
@@ -476,6 +546,55 @@ textarea {
   font-size: 0.75rem;
   font-weight: 700;
   margin-bottom: 0.5rem;
+}
+
+/* ---------- Add student / invite flow ---------- */
+
+.invite-form {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.invite-form .field {
+  margin-bottom: 0;
+}
+
+.invite-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.invite-form-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.invite-result {
+  background: #e3f3ec;
+  border: 1px solid var(--color-success);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.invite-result-creds {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+
+.invite-result-creds code {
+  font-weight: 600;
 }
 
 /* ---------- Supervisor student cards ---------- */
@@ -541,23 +660,16 @@ textarea {
 
 .timeline {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
   gap: 0;
   margin-top: 1.5rem;
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
 }
 
 .timeline-node-wrap {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  flex: 1;
-  min-width: 160px;
-}
-
-.timeline-node-wrap:last-child {
-  flex: 0 0 auto;
-  min-width: auto;
+  width: 100%;
 }
 
 .timeline-node {
@@ -590,11 +702,11 @@ textarea {
 .timeline-node.status-overdue { border-color: var(--status-overdue); background: #fbe7e4; }
 
 .timeline-node-details {
-  margin-left: 0.75rem;
+  margin: 0.5rem 0 1rem 0;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  max-width: 160px;
+  max-width: none;
 }
 
 .timeline-node-title {
@@ -607,40 +719,95 @@ textarea {
   margin: 0;
 }
 
+.timeline-node-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
 .timeline-connector {
-  height: 3px;
-  flex: 1;
+  width: 3px;
+  height: 32px;
+  margin: 0 0 0 23px;
   background: var(--color-ring-track);
-  margin-top: 23px;
-  min-width: 40px;
   border-radius: 2px;
   overflow: hidden;
 }
 
 .timeline-connector-fill {
-  height: 100%;
+  width: 100%;
   background: var(--color-success);
-  transition: width 0.4s ease;
+  transition: height 0.4s ease;
 }
 
-@media (max-width: 720px) {
-  .timeline {
-    flex-direction: column;
-    overflow-x: visible;
-  }
-  .timeline-node-wrap {
-    flex-direction: column;
-    width: 100%;
-  }
-  .timeline-node-details {
-    margin: 0.5rem 0 1rem 0;
-    max-width: none;
-  }
-  .timeline-connector {
-    width: 3px;
-    height: 32px;
-    margin: 0 0 0 23px;
-  }
+.timeline-node-wrap-meeting {
+  padding: 0.35rem 0;
+}
+
+.timeline-meeting-dot {
+  display: block;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  margin-left: 17px;
+  border-radius: 50%;
+  border: 2px solid var(--color-ring-track);
+  background: var(--color-surface);
+  transition: transform 0.15s ease;
+}
+
+.timeline-meeting-dot:hover {
+  transform: scale(1.2);
+}
+
+.timeline-meeting-dot.status-upcoming { border-color: var(--status-upcoming); }
+.timeline-meeting-dot.status-completed { border-color: var(--status-completed); background: #e3f3ec; }
+.timeline-meeting-dot.status-cancelled { border-color: var(--status-cancelled); }
+
+.timeline-meeting-details {
+  margin: 0.4rem 0 0.4rem 0.75rem;
+  padding-left: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+
+.timeline-meeting-label {
+  font-weight: 600;
+}
+
+.timeline-meeting-details:hover .timeline-meeting-label {
+  color: var(--color-accent);
+}
+
+.timeline-connector-compact {
+  width: 3px;
+  height: 14px;
+  margin: 0 0 0 23px;
+  background: var(--color-ring-track);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+/* Meetings more than ~12 months from today: dot only, no label row, so a
+   multi-year program's full schedule doesn't bury the milestones. */
+.timeline-node-wrap-meeting-far {
+  padding: 0.1rem 0;
+}
+
+.timeline-meeting-dot-far {
+  width: 6px;
+  height: 6px;
+  min-width: 6px;
+  margin-left: 21px;
+  border-width: 1px;
+}
+
+.timeline-connector-far {
+  height: 6px;
 }
 
 /* ---------- Meetings ---------- */
@@ -831,10 +998,39 @@ textarea {
   margin-bottom: 1rem;
 }
 
+.drawer-header-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+}
+
+.drawer-actions-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 1rem 0 1.5rem 0;
+}
+
 .drawer-actions {
   display: flex;
   gap: 0.6rem;
-  margin: 1rem 0 1.5rem 0;
+  margin: 0;
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.checkbox-field input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
 }
 
 .drawer section {

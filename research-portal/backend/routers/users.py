@@ -32,7 +32,7 @@ def list_demo_users(db: Session = Depends(get_db)):
                 mode_label = "Full-time" if profile.mode == Mode.full_time else "Part-time"
                 blurb = f"{profile.program.value} · {mode_label}"
             else:
-                blurb = "New account — sets up their own profile on first login"
+                blurb = "Profile not set up"
         out.append(DemoUserOut(email=u.email, full_name=u.full_name, role=u.role, blurb=blurb))
 
     out.sort(key=lambda u: (u.role != UserRole.supervisor, u.email))
