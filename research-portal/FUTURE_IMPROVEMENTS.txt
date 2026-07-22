@@ -1,0 +1,61 @@
+RESEARCH SUPERVISION PORTAL — FUTURE IMPROVEMENTS
+====================================================
+
+Suggestions identified during a project review (2026-07-22). Items #1, #3,
+#4, and #5 from that review have been implemented; everything below is
+deferred for a future update, roughly in priority order.
+
+
+2. SHARED PASSWORD / NO FIRST-LOGIN RESET
+------------------------------------------
+Every student gets the same password123, and there's no forced change.
+Fine for a demo, not for real student data. Minimum fix: force a password
+change on first login, plus a proper "change password" flow (a new
+PATCH /api/auth/me/password or similar, gated behind current-password
+verification).
+
+
+6. FILE UPLOADS ARE UNBOUNDED AND EPHEMERAL
+---------------------------------------------
+- No size limit or MIME-type validation on POST /api/milestones/{id}/submissions.
+  Add a max upload size (e.g. 20MB) and an extension/content-type allowlist.
+- Render's free-tier disk wipes on every redeploy, so submitted files don't
+  survive a deploy. For real use, move storage to an object store (S3,
+  Cloudflare R2, etc.) behind the same UPLOAD_DIR-style abstraction.
+
+
+7. TURN ON THE EMAIL / SCHEDULER STUBS
+------------------------------------------
+backend/tasks.py already computes overdue milestones and upcoming (48h)
+meetings on a schedule; the actual send_email() calls are commented out
+and start_scheduler() isn't called from main.py. To make this real:
+- Set SMTP_HOST/SMTP_USER/SMTP_PASSWORD (a free Gmail app password works
+  fine for a demo).
+- Uncomment the send_email() calls in tasks.py.
+- Uncomment the start_scheduler() call in main.py's startup hook.
+- Moodle sync (services/moodle.py) is a further-out stub; only worth
+  wiring up once there's a real Moodle instance to sync against.
+
+
+8. NO ARCHIVE/WITHDRAW UI, NO EDIT-AFTER-CREATE UI
+------------------------------------------------------
+PATCH /api/students/{id} already supports changing mode, meeting
+frequency, and status (active/submitted/completed/suspended), but nothing
+in the frontend calls it. Add a small "Edit" affordance on the student's
+timeline page (supervisor-only) so a wrong program/mode can be corrected
+or a student marked completed/withdrawn without touching the API directly.
+
+
+POLISH
+--------
+- Milestone drawer (MilestoneDetail.jsx) doesn't trap focus or close on
+  Esc — basic modal accessibility.
+- No search/filter on the supervisor's student list once there are more
+  than a handful of students.
+- POST /api/auth/register is dead code now that /api/students/invite
+  handles all student onboarding — worth removing, or keeping only if
+  you want a path to add a second supervisor account.
+- Timeline density: distant meetings collapse to small dots (see
+  Timeline.jsx NEAR_WINDOW_DAYS), but for a 5+ year part-time PhD the
+  "far" zone can still be 100+ dots. Worth revisiting if it ever feels
+  cluttered in practice.

@@ -62,6 +62,22 @@ uvicorn main:app --reload        # http://127.0.0.1:8000
 API docs (Swagger UI) are available at `http://127.0.0.1:8000/docs` once
 the server is running.
 
+### Running the backend tests
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest -v
+```
+
+Uses an in-memory SQLite database per test (see `tests/conftest.py`), so it
+doesn't touch `research_portal.db` or need the app running. Covers the
+milestone/meeting date math for all four program/mode combinations, role
+gating (a student can't see another student's profile or write performance
+notes), the part-time-only `submitted_early` guard, and that overdue status
+is computed on read rather than written back to the database. Runs
+automatically on push via `.github/workflows/backend-tests.yml`.
+
 ## Frontend setup
 
 ```bash
@@ -105,6 +121,35 @@ are optional in dev — sensible defaults are used):
 | `UPLOAD_DIR` | `backend/uploads` | Root directory milestone submission files are written to. |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated list of allowed frontend origins. |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `EMAIL_FROM` | unset | Used by `services/email.py` once email reminders are wired up (see below). |
+
+## Deploying to Render (free)
+
+The repo includes `render.yaml`, a Blueprint that provisions three free-tier
+resources in one go: a Postgres database, the FastAPI backend, and the React
+frontend as a static site.
+
+**One-click path:**
+
+1. On the [Render dashboard](https://dashboard.render.com), click **New +** → **Blueprint**, and connect this repo.
+2. Render reads `render.yaml` and shows a plan: `research-portal-db` (Postgres), `research-portal-api` (web service), `research-portal-web` (static site). Click **Apply**.
+3. Wait for all three to finish deploying (the API build runs `alembic upgrade head` then `python seed.py`, so the demo accounts exist automatically — no manual step needed).
+4. Visit the `research-portal-web` URL Render assigns you.
+
+If those exact service names are already taken by another Render account,
+Render will suffix your URLs (e.g. `research-portal-api-ab12.onrender.com`).
+If that happens, update the `CORS_ORIGINS` env var on the API service and
+`VITE_API_URL` on the static site to match the real URLs, then redeploy both.
+
+**What "free" means here, in practice:**
+
+- The free Postgres instance expires 30 days after creation (14-day grace period after that before it's deleted) — fine for a demo, but recreate it via the Render dashboard if the demo needs to outlive that.
+- The free web service spins down after 15 minutes idle; the next visitor waits ~30–50s for a cold start.
+- The API's filesystem is ephemeral — uploaded milestone files persist between requests but are wiped on every redeploy/restart. Fine for demoing the upload flow; not a place to keep real submissions long-term. (`services/moodle.py`'s stub aside, a real deployment would move this to object storage.)
+
+**Prefer to set it up by hand instead of the Blueprint?** Create a Postgres
+instance and two web services (one `Python` pointing at `backend/`, one
+`Static Site` pointing at `frontend/`) directly in the dashboard, using the
+build/start commands and env vars from `render.yaml` as your reference.
 
 ## Milestone timelines
 

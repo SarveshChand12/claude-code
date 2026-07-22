@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from auth import get_current_user
 from database import get_db
 from models import Milestone, MilestoneSubmission, MilestoneStatus, Mode, User, UserRole
-from routers.common import get_profile_or_404, refresh_overdue_milestones
+from routers.common import get_profile_or_404, milestone_to_out
 from schemas import MilestoneOut, MilestoneSubmissionOut, MilestoneUpdate
 
 router = APIRouter(tags=["milestones"])
@@ -29,13 +29,13 @@ def _get_milestone_or_404(milestone_id: int, db: Session, current_user: User) ->
 @router.get("/api/students/{profile_id}/milestones/", response_model=list[MilestoneOut])
 def list_milestones(profile_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profile = get_profile_or_404(profile_id, db, current_user)
-    refresh_overdue_milestones(profile, db)
-    return [MilestoneOut.model_validate(m) for m in sorted(profile.milestones, key=lambda x: x.order_index)]
+    return [milestone_to_out(m) for m in sorted(profile.milestones, key=lambda x: x.order_index)]
 
 
 @router.get("/api/milestones/{milestone_id}", response_model=MilestoneOut)
 def get_milestone(milestone_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return _get_milestone_or_404(milestone_id, db, current_user)
+    milestone = _get_milestone_or_404(milestone_id, db, current_user)
+    return milestone_to_out(milestone)
 
 
 @router.patch("/api/milestones/{milestone_id}", response_model=MilestoneOut)
@@ -65,7 +65,7 @@ def update_milestone(
 
     db.commit()
     db.refresh(milestone)
-    return milestone
+    return milestone_to_out(milestone)
 
 
 @router.post("/api/milestones/{milestone_id}/submissions", response_model=MilestoneSubmissionOut, status_code=status.HTTP_201_CREATED)

@@ -133,6 +133,7 @@ class StudentSummaryOut(BaseModel):
     completion_pct: float
     next_milestone: Optional[MilestoneOut] = None
     next_meeting: Optional[MeetingOut] = None
+    last_meeting_date: Optional[date] = None
     has_overdue: bool
 
 

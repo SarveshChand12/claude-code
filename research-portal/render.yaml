@@ -1,0 +1,42 @@
+databases:
+  - name: research-portal-db
+    plan: free
+    databaseName: research_portal
+    user: research_portal
+
+services:
+  - type: web
+    name: research-portal-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && alembic upgrade head && python seed.py && uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DATABASE_URL
+        fromDatabase:
+          name: research-portal-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://research-portal-web.onrender.com
+
+  - type: web
+    name: research-portal-web
+    runtime: static
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: frontend/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        # "research-portal-api" was already taken on Render, so the actual
+        # API service ended up at this suffixed URL instead. If you rename
+        # or recreate the API service, update this to match its real URL
+        # (shown at the bottom of its deploy log) and redeploy this site.
+        value: https://research-portal-api-oavj.onrender.com/api

@@ -84,7 +84,9 @@ export default function TimelinePage() {
           <h2>Research Journey</h2>
           <Timeline
             milestones={profile.milestones}
-            onSelect={setSelectedMilestone}
+            meetings={profile.meetings}
+            profileId={id}
+            onSelectMilestone={setSelectedMilestone}
             selectedId={selectedMilestone?.id}
           />
         </section>
@@ -174,6 +176,7 @@ export default function TimelinePage() {
         <MilestoneDetail
           milestone={selectedMilestone}
           role={user.role}
+          mode={profile.mode}
           onClose={() => setSelectedMilestone(null)}
           onChanged={loadProfile}
         />

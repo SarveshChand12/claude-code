@@ -15,12 +15,6 @@ const EMPTY_INVITE = {
   meeting_frequency_weeks: 2,
 };
 
-function lastMeetingDate(meetings) {
-  const completed = meetings.filter((m) => m.status === "completed");
-  if (!completed.length) return null;
-  return completed.reduce((latest, m) => (m.scheduled_date > latest ? m.scheduled_date : latest), completed[0].scheduled_date);
-}
-
 export default function SupervisorDashboard() {
   const [students, setStudents] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -32,13 +26,7 @@ export default function SupervisorDashboard() {
 
   const load = useCallback(async () => {
     const { data: list } = await api.get("/students/");
-    const withLastMeeting = await Promise.all(
-      list.map(async (s) => {
-        const { data: full } = await api.get(`/students/${s.id}`);
-        return { ...s, lastMeeting: lastMeetingDate(full.meetings) };
-      }),
-    );
-    setStudents(withLastMeeting);
+    setStudents(list);
     setLoading(false);
   }, []);
 
@@ -199,7 +187,7 @@ export default function SupervisorDashboard() {
                 </div>
                 <div>
                   <dt>Last meeting</dt>
-                  <dd>{student.lastMeeting ? formatDate(student.lastMeeting) : "None yet"}</dd>
+                  <dd>{student.last_meeting_date ? formatDate(student.last_meeting_date) : "None yet"}</dd>
                 </div>
               </dl>
 

@@ -1,7 +1,10 @@
 import axios from "axios";
 
+// In dev, Vite proxies "/api" to the local backend (see vite.config.js). In
+// production the frontend and backend are separate Render services, so the
+// full backend URL is baked in at build time via VITE_API_URL.
 const api = axios.create({
-  baseURL: "/api",
+  baseURL: import.meta.env.VITE_API_URL || "/api",
 });
 
 api.interceptors.request.use((config) => {

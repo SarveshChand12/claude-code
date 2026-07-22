@@ -7,14 +7,11 @@ from sqlalchemy import engine_from_config, pool
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from database import Base  # noqa: E402
+from database import Base, DATABASE_URL  # noqa: E402
 import models  # noqa: E402,F401  (ensures models are registered on Base.metadata)
 
 config = context.config
-
-database_url = os.getenv("DATABASE_URL")
-if database_url:
-    config.set_main_option("sqlalchemy.url", database_url)
+config.set_main_option("sqlalchemy.url", DATABASE_URL)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
@@ -36,10 +33,16 @@ def run_migrations_offline():
 
 
 def run_migrations_online():
+    # This engine is independent of database.py's -- without its own
+    # connect_timeout, an unreachable DB here hangs the migration step (and
+    # therefore the whole start command, before uvicorn ever binds a port)
+    # instead of failing fast.
+    connect_args = {} if DATABASE_URL.startswith("sqlite") else {"connect_timeout": 10}
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=connect_args,
     )
 
     with connectable.connect() as connection:

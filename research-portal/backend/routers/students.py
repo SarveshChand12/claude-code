@@ -1,7 +1,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from auth import get_current_user, hash_password, require_supervisor
 from database import get_db
@@ -12,10 +12,9 @@ from models import (
     User,
     UserRole,
 )
-from routers.common import get_profile_or_404, refresh_overdue_milestones
+from routers.common import get_profile_or_404, milestone_effective_status, milestone_to_out
 from schemas import (
     MeetingOut,
-    MilestoneOut,
     StudentInviteCreate,
     StudentInviteOut,
     StudentProfileCreate,
@@ -47,9 +46,14 @@ def _next_meeting(profile: StudentProfile):
     return past_upcoming[0] if past_upcoming else None
 
 
+def _last_meeting_date(profile: StudentProfile):
+    completed = [m.scheduled_date for m in profile.meetings if m.status == MeetingStatus.completed]
+    return max(completed) if completed else None
+
+
 def _has_overdue(profile: StudentProfile) -> bool:
     today = date.today()
-    if any(m.status == MilestoneStatus.overdue for m in profile.milestones):
+    if any(milestone_effective_status(m) == MilestoneStatus.overdue for m in profile.milestones):
         return True
     if any(m.status == MeetingStatus.upcoming and m.scheduled_date < today for m in profile.meetings):
         return True
@@ -75,8 +79,9 @@ def to_summary(profile: StudentProfile) -> StudentSummaryOut:
         expected_end_date=profile.expected_end_date,
         status=profile.status,
         completion_pct=pct,
-        next_milestone=MilestoneOut.model_validate(nm) if nm else None,
+        next_milestone=milestone_to_out(nm) if nm else None,
         next_meeting=MeetingOut.model_validate(nmeet) if nmeet else None,
+        last_meeting_date=_last_meeting_date(profile),
         has_overdue=_has_overdue(profile),
     )
 
@@ -94,7 +99,7 @@ def to_full(profile: StudentProfile) -> StudentProfileOut:
         expected_end_date=profile.expected_end_date,
         meeting_frequency_weeks=profile.meeting_frequency_weeks,
         status=profile.status,
-        milestones=[MilestoneOut.model_validate(m) for m in sorted(profile.milestones, key=lambda x: x.order_index)],
+        milestones=[milestone_to_out(m) for m in sorted(profile.milestones, key=lambda x: x.order_index)],
         meetings=[MeetingOut.model_validate(m) for m in sorted(profile.meetings, key=lambda x: x.scheduled_date)],
     )
 
@@ -131,13 +136,16 @@ def _next_student_email(db: Session) -> str:
 
 @router.get("/", response_model=list[StudentSummaryOut])
 def list_students(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    query = db.query(StudentProfile).options(
+        selectinload(StudentProfile.milestones),
+        selectinload(StudentProfile.meetings),
+        selectinload(StudentProfile.user),
+    )
     if current_user.role == UserRole.supervisor:
-        profiles = db.query(StudentProfile).filter(StudentProfile.supervisor_id == current_user.id).all()
+        profiles = query.filter(StudentProfile.supervisor_id == current_user.id).all()
     else:
-        profiles = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).all()
+        profiles = query.filter(StudentProfile.user_id == current_user.id).all()
 
-    for p in profiles:
-        refresh_overdue_milestones(p, db)
     return [to_summary(p) for p in profiles]
 
 
@@ -209,7 +217,6 @@ def invite_student(
 @router.get("/{profile_id}", response_model=StudentProfileOut)
 def get_student(profile_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profile = get_profile_or_404(profile_id, db, current_user)
-    refresh_overdue_milestones(profile, db)
     return to_full(profile)
 
 

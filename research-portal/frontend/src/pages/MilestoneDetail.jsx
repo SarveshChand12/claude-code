@@ -10,10 +10,11 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function MilestoneDetail({ milestone, role, onClose, onChanged }) {
+export default function MilestoneDetail({ milestone, role, mode, onClose, onChanged }) {
   const [submissions, setSubmissions] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [loadingSubs, setLoadingSubs] = useState(true);
+  const [earlySubmission, setEarlySubmission] = useState(milestone.submitted_early);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,8 +46,8 @@ export default function MilestoneDetail({ milestone, role, onClose, onChanged })
     }
   }
 
-  async function updateStatus(status) {
-    await api.patch(`/milestones/${milestone.id}`, { status });
+  async function updateStatus(status, extra = {}) {
+    await api.patch(`/milestones/${milestone.id}`, { status, ...extra });
     onChanged();
   }
 
@@ -71,7 +72,10 @@ export default function MilestoneDetail({ milestone, role, onClose, onChanged })
         <div className="drawer-header">
           <div>
             <h2>{milestone.title}</h2>
-            <ProgressBadge status={milestone.status} />
+            <div className="drawer-header-badges">
+              <ProgressBadge status={milestone.status} />
+              {milestone.submitted_early && <span className="badge badge-early">Early</span>}
+            </div>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={onClose}>
             ✕
@@ -89,17 +93,32 @@ export default function MilestoneDetail({ milestone, role, onClose, onChanged })
           )}
         </p>
 
-        <div className="drawer-actions">
-          {canSubmit && (
-            <button className="btn btn-secondary" onClick={() => updateStatus("submitted")}>
-              Mark as Submitted
-            </button>
+        <div className="drawer-actions-group">
+          {canSubmit && mode === "part_time" && (
+            <label className="checkbox-field">
+              <input
+                type="checkbox"
+                checked={earlySubmission}
+                onChange={(e) => setEarlySubmission(e.target.checked)}
+              />
+              I'm submitting this ahead of my scheduled deadline
+            </label>
           )}
-          {canApprove && (
-            <button className="btn btn-primary" onClick={() => updateStatus("approved")}>
-              Mark as Approved
-            </button>
-          )}
+          <div className="drawer-actions">
+            {canSubmit && (
+              <button
+                className="btn btn-secondary"
+                onClick={() => updateStatus("submitted", { submitted_early: earlySubmission })}
+              >
+                Mark as Submitted
+              </button>
+            )}
+            {canApprove && (
+              <button className="btn btn-primary" onClick={() => updateStatus("approved")}>
+                Mark as Approved
+              </button>
+            )}
+          </div>
         </div>
 
         <section>

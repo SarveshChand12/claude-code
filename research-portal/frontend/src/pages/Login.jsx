@@ -1,67 +1,70 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../api/axios.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
-export default function Login() {
-  const { login, loading, error } = useAuth();
-  const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+// Demo mode: skip the credential form entirely and let a visitor pick which
+// account to view the portal as. The list itself comes from the backend
+// (GET /api/auth/demo-users) so newly invited students show up here too.
+// Login still goes through the real /api/auth/login flow underneath.
+const DEMO_PASSWORD = "password123";
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+export default function Login() {
+  const { login, error } = useAuth();
+  const navigate = useNavigate();
+  const [users, setUsers] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [activeEmail, setActiveEmail] = useState(null);
+
+  useEffect(() => {
+    api
+      .get("/auth/demo-users")
+      .then(({ data }) => setUsers(data))
+      .catch(() => setLoadError("Couldn't load the account list."));
+  }, []);
+
+  async function handlePick(user) {
+    setActiveEmail(user.email);
     try {
-      await login(email, password);
+      await login(user.email, DEMO_PASSWORD);
       navigate("/");
     } catch {
       // error is surfaced via AuthContext's `error` state
+      setActiveEmail(null);
     }
   }
 
   return (
     <div className="auth-screen">
-      <div className="auth-card">
+      <div className="auth-card auth-card-wide">
         <div className="auth-brand">
           <div className="auth-brand-mark">RSP</div>
           <h1>Research Supervision Portal</h1>
-          <p className="text-muted">Sign in to continue</p>
+          <p className="text-muted">This is a live demo — pick who you'd like to look around as.</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="auth-form">
-          <label className="field">
-            <span>Email</span>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@uni.ac.fj"
-              required
-              autoFocus
-            />
-          </label>
+        {error && <div className="auth-error">{error}</div>}
+        {loadError && <div className="auth-error">{loadError}</div>}
 
-          <label className="field">
-            <span>Password</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-            />
-          </label>
+        {!users && !loadError && <p className="text-muted" style={{ textAlign: "center" }}>Loading accounts…</p>}
 
-          {error && <div className="auth-error">{error}</div>}
-
-          <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-            {loading ? "Signing in…" : "Sign in"}
-          </button>
-        </form>
-
-        <div className="auth-hint">
-          <p>Demo accounts (password: password123)</p>
-          <code>supervisor@uni.ac.fj</code>
-          <code>student1@uni.ac.fj</code>
+        <div className="user-picker">
+          {users?.map((user) => (
+            <button
+              key={user.email}
+              type="button"
+              className="user-option"
+              onClick={() => handlePick(user)}
+              disabled={activeEmail !== null}
+            >
+              <span className="user-option-role">{user.role}</span>
+              <span className="user-option-name">{user.full_name}</span>
+              <span className="user-option-blurb text-muted">{user.blurb}</span>
+              <span className="user-option-cta">
+                {activeEmail === user.email ? "Signing in…" : "Continue →"}
+              </span>
+            </button>
+          ))}
         </div>
       </div>
     </div>
