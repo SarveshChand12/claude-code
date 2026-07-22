@@ -109,6 +109,7 @@ class MilestoneOut(BaseModel):
     completed_date: Optional[date]
     order_index: int
     status: MilestoneStatus
+    submitted_early: bool
 
 
 class MeetingOut(BaseModel):
@@ -168,6 +169,7 @@ class MilestoneUpdate(BaseModel):
     status: Optional[MilestoneStatus] = None
     completed_date: Optional[date] = None
     description: Optional[str] = None
+    submitted_early: Optional[bool] = None
 
 
 class MilestoneSubmissionOut(BaseModel):

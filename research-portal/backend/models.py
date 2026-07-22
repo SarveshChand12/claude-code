@@ -139,6 +139,9 @@ class Milestone(Base):
     completed_date = Column(Date, nullable=True)
     order_index = Column(Integer, nullable=False)
     status = Column(SAEnum(MilestoneStatus), default=MilestoneStatus.pending, nullable=False)
+    # Self-reported by part-time students when marking a milestone submitted,
+    # ahead of its due_date. Informational only -- doesn't change the schedule.
+    submitted_early = Column(Boolean, default=False, nullable=False)
 
     student_profile = relationship("StudentProfile", back_populates="milestones")
     submissions = relationship(

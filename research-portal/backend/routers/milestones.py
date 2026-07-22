@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from auth import get_current_user
 from database import get_db
-from models import Milestone, MilestoneSubmission, MilestoneStatus, User, UserRole
+from models import Milestone, MilestoneSubmission, MilestoneStatus, Mode, User, UserRole
 from routers.common import get_profile_or_404, refresh_overdue_milestones
 from schemas import MilestoneOut, MilestoneSubmissionOut, MilestoneUpdate
 
@@ -55,6 +55,13 @@ def update_milestone(
         milestone.completed_date = payload.completed_date
     if payload.description is not None:
         milestone.description = payload.description
+    if payload.submitted_early is not None:
+        if milestone.student_profile.mode != Mode.part_time:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Early-submission flag only applies to part-time students",
+            )
+        milestone.submitted_early = payload.submitted_early
 
     db.commit()
     db.refresh(milestone)
